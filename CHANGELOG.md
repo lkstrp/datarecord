@@ -43,6 +43,10 @@ All notable changes to datarecord are documented here. The format follows
   declares on a dimension of the network and the network lacks, such as a
   snapshot property another tool added. The store fills its column from
   `base`, where the store used to refuse the export as removing the property.
+- `ws.write` and `store.commit` refuse a property with `one_of` whose value
+  is no label of the axis it refers to, such as a bus the record never had.
+  The writer used to check such a value only against removed labels, so it
+  stored the dangling value and a selection kept it.
 
 ## v0.1.0a2 (2026-11-24)
 

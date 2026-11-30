@@ -1677,6 +1677,49 @@ def test_a_kept_property_naming_a_removed_label_is_refused(store):
         store.commit(_Source(homed, dims=dims), parent=root)
 
 
+def _homed_source(bus: list[str], home: list) -> _Source:
+    """Entities `a, b` with `home` as given, over a `bus` axis of `bus`."""
+    homed = _declaring(
+        _SCHEMA,
+        entity={**_SCHEMA.properties["entity"], "home": PropertySpec(one_of="bus")},
+    )
+    entities = pd.DataFrame({"entity": ["a", "b"], "home": home})
+    return _Source(
+        homed,
+        dims={"entity": entities[["entity"]], "bus": pd.DataFrame({"bus": bus})},
+        properties={"entity": entities},
+    )
+
+
+def test_a_root_property_naming_a_label_the_axis_never_had_is_refused(store):
+    """`home` on entity `a` is bus `nowhere`, which no layer ever had.
+
+    Notes
+    -----
+    - [properties](https://energy-models.github.io/datarecord/reference/data-model/#properties)
+    """
+    with pytest.raises(ValueError, match=r"(?s)entity 'a'.*'nowhere'"):
+        store.commit(_homed_source(["b0"], ["nowhere", "b0"]), parent=None)
+
+
+def test_a_child_property_naming_a_label_the_axis_never_had_is_refused(store):
+    """The child restates entity with `home` `nowhere` on `b`, its bus axis lacking it.
+
+    Notes
+    -----
+    - [properties](https://energy-models.github.io/datarecord/reference/data-model/#properties)
+    """
+    root = store.commit(_homed_source(["b0", "b1"], ["b0", "b1"]), parent=None)
+    with pytest.raises(ValueError, match=r"(?s)entity 'b'.*'nowhere'"):
+        store.commit(_homed_source(["b0", "b1"], ["b0", "nowhere"]), parent=root)
+
+
+def test_a_null_property_naming_no_label_commits(store):
+    revision = store.commit(_homed_source(["b0"], [None, "b0"]), parent=None)
+    rows = revision.record.properties["entity"].project("entity, home").fetchall()
+    assert rows == [("a", None), ("b", "b0")], "NULL names no label, so it is kept"
+
+
 def test_edits_keep_the_parent_property_without_carrying_it(store):
     root = _agg_root(store)
     w = WorkingRecord(root.record)

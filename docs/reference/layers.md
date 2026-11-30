@@ -136,6 +136,8 @@ It refuses a multi-dimension's tuple that contains a label outside its field's f
 ValueError: attributes/p_max_pu.parquet names 'entity' labels ['coal'], which the layer's dimensions/entity.parquet does not hold; add them there or drop those rows (https://energy-models.github.io/datarecord/reference/layers/)
 ```
 
+It also refuses a property of a subject the layer restates whose value is neither NULL nor a label of the final axis it [refers to](data-model.md#properties), such as a label the axis never had.
+
 ### `LayerData`
 
 `LayerData` is the protocol the writer reads: the rows of one layer, as pairs of an enumerator and a read.
