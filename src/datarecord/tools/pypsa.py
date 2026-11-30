@@ -2256,7 +2256,9 @@ class PyPSATool(Tool):
             names a dimension PyPSA's schema declares; or if a custom text column
             named like a dimension holds a value naming no label of it.
         UnsupportedRecordError
-            If two component types share a name.
+            If two component types share a name, or if a full export's network
+            carries a piecewise-linear curve, which the format's PyPSA
+            translation cannot express yet.
 
         Notes
         -----
@@ -2322,6 +2324,16 @@ class PyPSATool(Tool):
         clashing = _colliding_names(n)
         if clashing:
             raise UnsupportedRecordError(self.name, Requirements(names=clashing))
+        curves = frozenset(
+            (c.name, attr)
+            for c in n.components
+            for attr, df in c.piecewise.items()
+            if not df.empty
+        )
+        if curves and not results_only:
+            raise UnsupportedRecordError(
+                self.name, Requirements(unsupported_values=curves)
+            )
         if results_only and base is not None:
             axis = base.dimensions.get(SCENARIO)
             if axis is not None and axis.limit(1).fetchall() and not n.has_scenarios:

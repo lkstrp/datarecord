@@ -1321,6 +1321,26 @@ class TestPyPSA:
         with pytest.raises(UnsupportedRecordError):
             PyPSA.build(revision.record)
 
+    def test_full_export_refuses_a_piecewise_linear_curve(self, workspace, tmp_path):
+        """A curve would be dropped on the way out, so a full export refuses it; results never carried one."""
+
+        def network(curve: bool) -> pypsa.Network:
+            n = pypsa.Network(snapshots=pd.date_range("2030", periods=2, freq="h"))
+            n.add("Bus", "b")
+            n.add("Load", "l", bus="b", p_set=5)
+            cost = {0.0: 0.0, 0.5: 35.0, 1.0: 100.0} if curve else 10.0
+            n.add("Generator", "g", bus="b", p_nom=300, marginal_cost=cost)
+            return n
+
+        with pytest.raises(UnsupportedRecordError) as err:
+            PyPSA.to_datarecord(network(curve=True), workspace.con)
+        assert ("Generator", "marginal_cost") in err.value.missing.unsupported_values
+
+        store = workspace.store(str(tmp_path / "plain"))
+        layer = PyPSA.to_datarecord(network(curve=False), workspace.con)
+        revision = store.commit(layer, parent=None)
+        _results_over(revision, network(curve=True))
+
     @pytest.mark.parametrize(
         ("spread", "dim", "attr", "values"),
         [

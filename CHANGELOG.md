@@ -43,6 +43,10 @@ All notable changes to datarecord are documented here. The format follows
   declares on a dimension of the network and the network lacks, such as a
   snapshot property another tool added. The store fills its column from
   `base`, where the store used to refuse the export as removing the property.
+- `PyPSA.to_datarecord` refuses a full export of a network carrying a
+  piecewise-linear curve, such as a `marginal_cost` given as breakpoints, with
+  `UnsupportedRecordError` naming each component and attribute. The export
+  used to drop the curve without a message.
 
 ## v0.1.0a2 (2026-11-24)
 
