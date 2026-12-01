@@ -11,8 +11,18 @@ All notable changes to datarecord are documented here. The format follows
 
 ## v0.1.0a3 (2026-12-01)
 
+### Added
+
+- `datarecord.tools` re-exports the tool contract and the helpers a tool builds
+  on, under `__all__`: `Tool`, `Requirements`, `Schema`, `Attr`,
+  `UnsupportedRecordError`, `ex_all`, `fn`, `scratch_table`, `empty_relation`,
+  `join_on`, `null_safe`, `uncovered`, `matching`, `with_defaults` and `Fold`.
+  A change to any of these names gets a changelog entry.
+
 ### Changed
 
+- `cast_declared`, `packed` and `unpacked` are now methods of the record
+  `Schema`, without the schema argument.
 - Breaking: the PyPSA tool writes each GlobalConstraint as a label of the
   dimension `global_constraint`, no longer of `entity`, and `GlobalConstraint`
   leaves `entity.ctype`'s categories. Its `bus`, `type`, `sense`,
@@ -31,6 +41,11 @@ All notable changes to datarecord are documented here. The format follows
   Such a column used to read NULL. To set a property to NULL, a source writes
   its column with NULLs. A source's schema still declares every property of
   the parent.
+
+### Removed
+
+- The module-level `cast_declared`, `packed` and `unpacked` in
+  `datarecord.schema.schema`.
 
 ### Fixed
 
