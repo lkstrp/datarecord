@@ -2875,6 +2875,52 @@ class TestPyPSA:
         split = rows.filter("entity = 'split'")
         assert len(split) == 2, "one row per snapshot, NaN included"
 
+    def test_equal_series_are_stored_next_to_each_other(self, workspace, tmp_path):
+        """Generators sharing a series form one run of rows in the attribute file, whatever their network order."""
+        import numpy as np
+        import pypsa
+
+        n = pypsa.Network()
+        n.set_snapshots(pd.date_range("2030-01-01", periods=8, freq="h"))
+        n.add("Bus", "bus")
+        names = [f"gen {i}" for i in range(6)]
+        n.add("Generator", names, bus="bus")
+        rng = np.random.default_rng(0)
+        a, b = rng.random(8), rng.random(8)
+        series = pd.DataFrame(
+            {name: a if i % 2 == 0 else b for i, name in enumerate(names)},
+            index=n.snapshots,
+        )
+        n.c["Generator"].dynamic["p_max_pu"] = series
+
+        record = workspace.write(
+            PyPSA.to_datarecord(n, workspace.con), str(tmp_path / "record")
+        )
+        path = tmp_path / "record" / "attributes" / "p_max_pu.parquet"
+        entities = [
+            e
+            for (e,) in duckdb.execute(
+                f"SELECT entity FROM read_parquet('{path}')"
+            ).fetchall()
+        ]
+        runs = [e for i, e in enumerate(entities) if i == 0 or entities[i - 1] != e]
+        holds_a = [name for name in runs if series[name].equals(series["gen 0"])]
+        holds_b = [name for name in runs if name not in holds_a]
+        assert holds_a == ["gen 0", "gen 2", "gen 4"]
+        assert holds_b == ["gen 1", "gen 3", "gen 5"]
+        assert runs in (holds_a + holds_b, holds_b + holds_a), (
+            "equal series are grouped, in network order"
+        )
+
+        built = PyPSA.build(record).c["Generator"].dynamic["p_max_pu"]
+        pd.testing.assert_frame_equal(
+            built[names],
+            series,
+            check_names=False,
+            check_freq=False,
+            check_column_type=False,
+        )
+
     def test_a_name_is_never_an_identifier_between_long_and_wide(self, store):
         """Each name is stored and comes back as its own series.
 

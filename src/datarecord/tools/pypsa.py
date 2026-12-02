@@ -3025,6 +3025,10 @@ class _NetworkSource:
         about a row group's values, so DuckDB converts and unnests the batches
         in parallel, each a slice of the frame.
 
+        The series are ordered by a hash of their values, then by network
+        position, so equal series share row groups and compress, and the file
+        size does not depend on the network's order.
+
         A value's position in its list indexes `_snapshot_labels`, so a label
         never becomes an SQL identifier or literal and is typed as declared.
         A NaN cell is a NULL row.
@@ -3035,15 +3039,22 @@ class _NetworkSource:
             wide = wide.loc[:, self._differing(held.rel, wide.to_numpy(), coordinates)]
         if wide.empty:
             return None
+        keys = pd.util.hash_pandas_object(wide.T, index=False).to_numpy()
+        order = np.lexsort((np.arange(wide.shape[1]), keys))
         labels = _series_labels(wide.columns)
         steps = len(wide.index)
         # PyPSA's float64 frame is one F-contiguous block: a zero-copy view, not a round trip
         values = pa.array(wide.to_numpy().T.reshape(-1), from_pandas=True)
-        offsets = pa.array(np.arange(0, len(values) + 1, steps))
+        # list views reorder the series without copying the frame, as `wide.iloc` would
+        series = pa.LargeListViewArray.from_arrays(
+            order.astype(np.int64) * steps,
+            np.full(len(order), steps, dtype=np.int64),
+            values,
+        )
         table = pa.table(
             {
-                **{k: pa.array(v) for k, v in labels.items()},
-                "values": pa.LargeListArray.from_arrays(offsets, values),
+                **{k: pa.array(np.asarray(v)[order]) for k, v in labels.items()},
+                "values": series,
             }
         )
         batches = table.to_batches(max_chunksize=max(1, _MELT_BATCH // steps))
