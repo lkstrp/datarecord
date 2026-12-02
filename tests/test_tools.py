@@ -2639,6 +2639,23 @@ class TestPyPSA:
             ("high", "gen"): 2.0,
         }, "each scenario keeps its value"
 
+    def test_custom_columns_come_back_in_the_same_order_on_every_build(self, store):
+        """Rebuilding one record gives one column order, so built networks compare equal.
+
+        Notes
+        -----
+        - [custom columns](https://energy-models.github.io/datarecord/reference/tools/#custom-columns)
+        """
+        n = _north()
+        for i in range(8):
+            n.c.Generator.static[f"custom_{i}"] = float(i)
+
+        record = export_network(n, store).record
+        orders = {
+            tuple(PyPSA.build(record).c.Generator.static.columns) for _ in range(10)
+        }
+        assert len(orders) == 1, "every build orders the columns alike"
+
     @pytest.mark.parametrize(
         ("ctype", "name", "column", "low", "high"),
         [

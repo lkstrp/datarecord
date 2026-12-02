@@ -246,6 +246,35 @@ def test_flags_are_scoped_to_what_an_attribute_is_addressed_by(store):
     assert "snapshot" in flags["p_max_pu"].broadcast
 
 
+def test_flags_follow_the_schema_declaration_order(store):
+    """`flags()` keys come in schema order on every call, not the aggregate's.
+
+    Notes
+    -----
+    - [Flags](https://energy-models.github.io/datarecord/reference/record/#flags)
+    """
+    names = [f"a{i}" for i in reversed(range(8))]
+    layer = empty_root(
+        store,
+        schema(
+            attributes={
+                "Generator": {
+                    a: AttributeSpec(dtype="float", dims={"entity"}) for a in names
+                }
+            }
+        ),
+    )
+    entities = [{"entity": f"e{i}"} for i in range(4)]
+    write_component(layer, "Generator", entities)
+    for a in names:
+        write_attribute(layer, a, [{**e, "value": 1.0} for e in entities])
+
+    record = layer.commit().record
+    declared = tuple(a for a in record.schema.attributes if a in names)
+    orders = {tuple(a for a in record.flags() if a in names) for _ in range(10)}
+    assert orders == {declared}, "one order, the schema's"
+
+
 # -- more than one layer, which is where the fold stops being a scan ---------
 
 

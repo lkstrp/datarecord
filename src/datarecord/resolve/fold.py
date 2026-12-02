@@ -74,6 +74,8 @@ def flags_from_rows(
     broadcasts over it" would tell a consumer to build a container along an axis
     the attribute has no values on.
 
+    The result follows the schema's attribute declaration order.
+
     Parameters
     ----------
     rows
@@ -84,7 +86,7 @@ def flags_from_rows(
     -----
     - [Flags](https://energy-models.github.io/datarecord/reference/record/#flags)
     """
-    return {
+    folded = {
         attribute: Flags(
             frozenset(d for d in schema.dimensions_of(attribute) if varies[d]),
             frozenset(d for d in schema.dimensions_of(attribute) if broadcast[d]),
@@ -92,6 +94,8 @@ def flags_from_rows(
         )
         for attribute, varies, broadcast, breakpoints in rows
     }
+    # The aggregate emits groups in whatever order its threads finish.
+    return {a: folded[a] for a in schema.attributes if a in folded}
 
 
 @dataclass(frozen=True)

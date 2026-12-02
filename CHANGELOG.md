@@ -19,6 +19,9 @@ All notable changes to datarecord are documented here. The format follows
   component, and one naming nothing failed only at the write.
 - `PyPSA.build` refuses a record whose rows of an attribute name several
   labels of a dim PyPSA's registry declares it without, such as a generator's
+- `Record.flags()` returns attributes in the schema's declaration order. The
+  order changed from call to call, so `PyPSA.build` placed the custom columns
+  it adds differently on each build of the same record.
 
 ## v0.1.0a3 (2026-12-01)
 
