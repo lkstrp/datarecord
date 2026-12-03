@@ -891,8 +891,17 @@ def _keyed_as_entity(rel: DuckDBPyRelation, dim: str) -> DuckDBPyRelation:
 
 
 def _none_for_empty(frame: pd.DataFrame, names: Iterable[str]) -> pd.DataFrame:
-    """`frame` with an empty value of each of `names` in `_EMPTY_IS_NONE`, PyPSA's "none", as NULL: it names no label."""
+    """`frame` with an empty value of each of `names` in `_EMPTY_IS_NONE`, PyPSA's "none", as NULL: it names no label.
+
+    An `_INVESTMENT_PERIOD` PyPSA keeps as floats, NaN for none, becomes
+    nullable integers where each value is whole, so it fits the period it
+    names. A fractional one stays a float, for the schema to refuse.
+    """
     empty = {n: frame[n].where(frame[n] != "", None) for n in _EMPTY_IS_NONE & {*names}}
+    period = frame.get(_INVESTMENT_PERIOD) if _INVESTMENT_PERIOD in names else None
+    if period is not None and pd.api.types.is_float_dtype(period):
+        if (period.dropna() % 1 == 0).all():
+            empty[_INVESTMENT_PERIOD] = period.astype("Int64")
     return frame.assign(**empty)
 
 

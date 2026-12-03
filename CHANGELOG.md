@@ -13,6 +13,11 @@ All notable changes to datarecord are documented here. The format follows
 
 ### Fixed
 
+- A relation pre-cast with `cast_declared` whose column does not fit its
+  declared dtype raises datarecord's type-fit `ValueError` instead of
+  DuckDB's raw conversion error from inside `COPY`:
+  `column 'snapshot' has type VARCHAR, which does not fit 'snapshot' of dtype datetime (TIMESTAMP)`.
+  A PyPSA network with the default `"now"` snapshot was the common case.
 - `PyPSA.to_datarecord` refuses a time series whose column names no
   component of its own type, naming the type, the attribute and the columns.
   A column named like another type's component was written onto that

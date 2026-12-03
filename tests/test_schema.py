@@ -11,16 +11,19 @@ Notes
 
 import json
 import math
+import re
 from datetime import timedelta
 from typing import Any
 
+import duckdb
 import numpy as np
+import pandas as pd
 import pytest
 from duckdb import sqltypes
 from duckdb.sqltypes import DuckDBPyType
 from pydantic import ValidationError
 
-from datarecord.schema.schema import Schema, flag_type
+from datarecord.schema.schema import Schema, cast_declared, flag_type
 from datarecord.schema.specs import AttributeSpec, Dimension, PropertySpec
 from tests.fixtures import schema as pypsa_schema
 
@@ -1033,3 +1036,99 @@ def test_a_dtype_takes_its_kinds_mathspec_forms(build, match):
     """
     with pytest.raises(ValidationError, match=match):
         build()
+
+
+_SNAPSHOT = "does not fit 'snapshot' of dtype datetime"
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        pytest.param("SELECT 'now' AS snapshot", id="varchar"),
+        pytest.param("SELECT * FROM range(3) t(snapshot)", id="bigint"),
+    ],
+)
+def test_cast_declared_refuses_a_column_that_does_not_fit(sql):
+    """A column whose type does not fit its dtype is refused before the cast is planned.
+
+    Notes
+    -----
+    - [dtypes](https://energy-models.github.io/datarecord/reference/schema/#dtypes)
+    """
+    rel = duckdb.connect().sql(sql)
+    with pytest.raises(ValueError, match=re.escape(_SNAPSHOT)):
+        cast_declared(pypsa_schema(), rel)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "prefix"),
+    [
+        pytest.param({"subject": "snapshot"}, "dimension 'snapshot': ", id="subject"),
+        pytest.param(
+            {"attribute": "p_max_pu"}, "attribute 'p_max_pu': ", id="attribute"
+        ),
+        pytest.param({}, "relation: ", id="neither"),
+        pytest.param(
+            {"subject": "snapshot", "what": "dimensions/snapshot.parquet"},
+            "dimensions/snapshot.parquet: ",
+            id="what",
+        ),
+    ],
+)
+def test_cast_declared_names_what_it_refuses(kwargs, prefix):
+    """The refusal opens with `what`, or a label built from the subject or attribute.
+
+    Notes
+    -----
+    - [dtypes](https://energy-models.github.io/datarecord/reference/schema/#dtypes)
+    """
+    rel = duckdb.connect().sql("SELECT 'now' AS snapshot")
+    with pytest.raises(ValueError, match="^" + re.escape(prefix + "column 'snapshot'")):
+        cast_declared(pypsa_schema(), rel, **kwargs)
+
+
+def test_cast_declared_casts_an_all_null_column():
+    """An all-NULL column of a type that does not fit passes and comes back cast.
+
+    Notes
+    -----
+    - [dtypes](https://energy-models.github.io/datarecord/reference/schema/#dtypes)
+    """
+    rel = duckdb.connect().sql("SELECT NULL::VARCHAR AS snapshot")
+    out = cast_declared(pypsa_schema(), rel, subject="snapshot")
+    assert out.types == [sqltypes.TIMESTAMP]
+    assert out.fetchall() == [(None,)]
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        pytest.param(
+            lambda con: con.from_df(
+                pd.DataFrame({"snapshot": pd.to_datetime(["2030-01-01", "2030-01-02"])})
+            ),
+            id="datetime64",
+        ),
+        pytest.param(
+            lambda con: con.sql(
+                "SELECT * FROM (VALUES (TIMESTAMP_NS '2030-01-01'), "
+                "(TIMESTAMP_NS '2030-01-02')) t(snapshot)"
+            ),
+            id="timestamp-ns",
+        ),
+    ],
+)
+def test_cast_declared_keeps_a_datetime_column(build):
+    """A datetime column fits and keeps its rows.
+
+    Notes
+    -----
+    - [dtypes](https://energy-models.github.io/datarecord/reference/schema/#dtypes)
+    """
+    rel = build(duckdb.connect())
+    out = cast_declared(pypsa_schema(), rel, subject="snapshot")
+    assert out.types == [sqltypes.TIMESTAMP]
+    assert [r[0].isoformat() for r in out.fetchall()] == [
+        "2030-01-01T00:00:00",
+        "2030-01-02T00:00:00",
+    ]

@@ -1302,16 +1302,34 @@ def cast_declared(
     rel: DuckDBPyRelation,
     subject: str | None = None,
     attribute: str | None = None,
+    *,
+    what: str | None = None,
 ) -> DuckDBPyRelation:
     """Return `rel` with each column the schema declares a type for cast to that type.
 
     Other columns are left as they are. `subject` and `attribute` are as in
-    `Schema.declared`.
+    `Schema.declared`. A column whose type does not fit its declaration
+    (`takes`) is refused before any cast is planned, so a bad column never
+    reaches DuckDB's cast. `what` labels the refusal; it defaults to the
+    subject or attribute.
+
+    Raises
+    ------
+    ValueError
+        As `Schema.require_takes` does.
 
     Notes
     -----
     - [the long schema](https://energy-models.github.io/datarecord/reference/format/#attributesattrparquet)
     """
+    if what is None:
+        if subject is not None:
+            what = f"dimension {subject!r}"
+        elif attribute is not None:
+            what = f"attribute {attribute!r}"
+        else:
+            what = "relation"
+    rel = schema.require_takes(rel, what, subject, attribute)
     cols = [
         col(c).cast(found[1]).alias(c)
         if (found := schema.declared(c, subject, attribute))

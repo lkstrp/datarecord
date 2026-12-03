@@ -4099,3 +4099,30 @@ class TestPyPSA:
         (dim,) = labels
         with pytest.raises(ValueError, match=rf"not \['{dim}'\]"):
             method(single_revision.record.select(**labels))
+
+
+@pytest.mark.parametrize(
+    "snapshots",
+    [
+        pytest.param(None, id="default-now"),
+        pytest.param(range(3), id="integer"),
+    ],
+)
+def test_a_network_without_datetime_snapshots_is_refused_at_commit(
+    workspace, tmp_path, snapshots
+):
+    """A network whose snapshots are not datetimes is refused in datarecord's words.
+
+    The default `["now"]` snapshot and an integer index both reach the write
+    pre-cast, so the refusal must come before DuckDB's cast inside `COPY`.
+
+    Notes
+    -----
+    - [dtypes](https://energy-models.github.io/datarecord/reference/schema/#dtypes)
+    """
+    n = pypsa.Network()
+    if snapshots is not None:
+        n.set_snapshots(snapshots)
+    n.add("Bus", "b")
+    with pytest.raises(ValueError, match="does not fit 'snapshot' of dtype datetime"):
+        export_network(n, workspace.store(str(tmp_path / "now")))
