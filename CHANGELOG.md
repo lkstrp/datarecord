@@ -13,6 +13,9 @@ All notable changes to datarecord are documented here. The format follows
 
 ### Fixed
 
+- `WorkingRecord.set` stages a curve: a long frame for an attribute declaring
+  `breakpoints` may carry a `breakpoint` column, one row per breakpoint. A
+  later `set` at the same coordinate replaces the whole curve.
 - `PyPSA.to_datarecord` refuses a time series whose column names no
   component of its own type, naming the type, the attribute and the columns.
   A column named like another type's component was written onto that

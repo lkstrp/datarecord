@@ -891,7 +891,8 @@ class WorkingRecord(Record):
           the series' `index.name` where that names a keyword, else of the
           one keyword not given;
         - a long frame supplying its own labels, which keywords may complete with
-          single labels.
+          single labels; for an attribute declaring `breakpoints` it may carry
+          a `breakpoint` column, one row per breakpoint of a curve.
 
         An attribute's values are long rows, whatever its `dims`. A property -
         a category included - patches one column of existing axis rows: a
@@ -970,6 +971,7 @@ class WorkingRecord(Record):
             known = [
                 *self.schema.dimensions_of(name),
                 *self.schema.fields_of(name),
+                *(["breakpoint"] if self.schema.attributes[name].breakpoints else []),
                 "value",
             ]
             extra = sorted(set(rel.columns) - set(known))
@@ -1442,7 +1444,9 @@ class WorkingRecord(Record):
         shaped = rel.project(
             *(column(d) for d in own_dims),
             lit(attribute).alias("attribute"),
-            lit(None).cast(sqltypes.DOUBLE).alias("breakpoint"),
+            (col("breakpoint") if "breakpoint" in present else lit(None))
+            .cast(sqltypes.DOUBLE)
+            .alias("breakpoint"),
             col("value"),
         )
         call = f"`set({attribute!r}, ...)`"
@@ -1452,7 +1456,9 @@ class WorkingRecord(Record):
             table,
             {},
             on=tuple(
-                c for c in self.schema.long_columns_for(attribute) if c != "value"
+                c
+                for c in self.schema.long_columns_for(attribute)
+                if c not in {"breakpoint", "value"}
             ),
             broadcast=own_dims,
         )
