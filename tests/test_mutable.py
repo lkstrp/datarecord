@@ -878,6 +878,27 @@ def test_a_property_keyword_selects_the_labels_there_are_now(units):
     assert "p3" not in _output_units(units), "a label added later is not reached"
 
 
+def test_a_sequence_beside_a_property_keyword_aligns_to_the_given_list(units):
+    """The labels a property keyword selects are crossed in, not aligned to.
+
+    Notes
+    -----
+    - [set](https://energy-models.github.io/datarecord/reference/editing/#set)
+    """
+    units.add("hour", [1])
+    units.set("output", [0.1, 0.2], tech="plant", hour=[0, 1])
+    rows = units.edits.attribute("output").df()
+    assert sorted(zip(rows["unit"], rows["hour"], rows["value"], strict=True)) == [
+        ("p1", 0, 0.1),
+        ("p1", 1, 0.2),
+        ("p2", 0, 0.1),
+        ("p2", 1, 0.2),
+    ], "each plant takes the sequence along `hour`"
+
+    with pytest.raises(ValueError, match="aligns to exactly one list keyword"):
+        units.set("output", [0.1, 0.2], unit=["p1", "p2"], hour=[0, 1])
+
+
 def test_re_adding_a_label_replaces_its_row(staged, root):
     """One axis row per label: a later `add` is the row, whatever kind it names.
 

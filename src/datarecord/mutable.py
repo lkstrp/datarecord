@@ -949,6 +949,7 @@ class WorkingRecord(Record):
         if isinstance(self.schema.resolve(name), tuple):
             self._set_dotted(name, value, labels)
             return
+        given = labels
         labels, tuples = self._select(name, labels)
         listed = {c: list(v) for c, v in labels.items() if _is_labels(v)}
 
@@ -993,14 +994,17 @@ class WorkingRecord(Record):
             self._require_typed(dim, cast("list[Any]", picked), f"`set({name!r}, ...)`")
             column: dict[str, Sequence[Any]] = {field: cast("list[Any]", picked)}
         elif _is_labels(value):
-            if len(listed) != 1:
+            # A sequence aligns to a list the caller gave; the labels a
+            # property keyword selects are crossed in like any other list.
+            aligned = [c for c in listed if c in given] or list(listed)
+            if len(aligned) != 1:
                 msg = (
                     f"`set({name!r}, <sequence>)` aligns to exactly one list "
-                    f"keyword, and was given {sorted(listed) or 'none'}"
+                    f"keyword, and was given {sorted(aligned) or 'none'}"
                 )
                 raise ValueError(msg)
-            ((field, picked),) = listed.items()
-            del listed[field]
+            (field,) = aligned
+            picked = listed.pop(field)
             _, values = normalise_value(value, picked)
             column = {field: picked}
         else:
