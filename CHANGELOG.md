@@ -13,6 +13,11 @@ All notable changes to datarecord are documented here. The format follows
 
 ### Fixed
 
+- A relation pre-cast with `cast_declared` whose column does not fit its
+  declared dtype raises datarecord's type-fit `ValueError` instead of
+  DuckDB's raw conversion error from inside `COPY`:
+  `column 'snapshot' has type VARCHAR, which does not fit 'snapshot' of dtype datetime (TIMESTAMP)`.
+  A PyPSA network with the default `"now"` snapshot was the common case.
 - A revision whose layer declares an attribute its parent's schema lacks
   reads in a new workspace. The fold raised a `KeyError` for that attribute
   unless the workspace already held a fold of the parent (#209).

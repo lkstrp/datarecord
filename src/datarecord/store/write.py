@@ -296,7 +296,7 @@ def _write_frame(
     Raises
     ------
     ValueError
-        As `Schema.require_takes` does.
+        As `cast_declared` does.
 
     Notes
     -----
@@ -312,8 +312,7 @@ def _write_frame(
         rel = rel.project(star(exclude=unwritable))
     subject = name if kind == "dimensions" else None
     attribute = name if kind == "attributes" else None
-    rel = schema.require_takes(rel, file, subject, attribute)
-    rel = cast_declared(schema, rel, subject, attribute)
+    rel = cast_declared(schema, rel, subject, attribute, what=file)
     write_parquet(rel, uri, con, ordered=kind == "dimensions")
     return uri
 
