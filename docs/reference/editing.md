@@ -95,6 +95,8 @@ A property of a multi-dimension selects its tuples the same way, and a field key
 | frame    | supplies its own labels            | single labels that complete it                   |
 
 A frame is a DuckDB relation, or a pandas, polars or arrow frame that DuckDB scans.
+A frame for an attribute that declares `breakpoints` may have a `breakpoint` column, one row per breakpoint of a curve, and `set` refuses the column on any other attribute.
+A later `set` at the same coordinate replaces the whole curve.
 Over a multi-dimension, a frame has the struct column, such as `connection STRUCT(entity, bus)`, and `set` refuses one with the fields as flat columns.
 `set` never infers a mapping's keyword from its labels, and refuses the call where neither the index name nor the keywords settle it.
 

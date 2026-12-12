@@ -1126,6 +1126,22 @@ def test_set_refuses_a_frame_column_that_does_not_fit_its_dtype(
         staged.set(attribute, frame)
 
 
+def test_set_refuses_a_breakpoint_on_an_attribute_without_breakpoints(staged):
+    """`breakpoint` is a frame column only where the attribute declares `breakpoints`.
+
+    Notes
+    -----
+    - [set](https://energy-models.github.io/datarecord/reference/editing/#set)
+    """
+    frame = pd.DataFrame(
+        {"entity": "Manchester Wind", "breakpoint": [0.0, 1.0], "value": [1.0, 2.0]}
+    )
+    with pytest.raises(
+        ValueError, match=r"columns \['breakpoint'\] the schema does not declare"
+    ):
+        staged.set("p_nom", frame)
+
+
 @pytest.mark.parametrize(
     "select",
     [

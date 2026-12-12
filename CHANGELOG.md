@@ -13,6 +13,9 @@ All notable changes to datarecord are documented here. The format follows
 
 ### Fixed
 
+- `WorkingRecord.set` stages a curve: a long frame for an attribute declaring
+  `breakpoints` may carry a `breakpoint` column, one row per breakpoint. A
+  later `set` at the same coordinate replaces the whole curve.
 - A revision whose layer declares an attribute its parent's schema lacks
   reads in a new workspace. The fold raised a `KeyError` for that attribute
   unless the workspace already held a fold of the parent (#209).
