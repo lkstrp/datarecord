@@ -9,7 +9,11 @@ Notes
 - [wide and long rows](https://energy-models.github.io/datarecord/reference/data-model/#wide-and-long-rows)
 """
 
+import pandas as pd
+
+from datarecord.mutable import WorkingRecord
 from datarecord.protocols import Flags
+from datarecord.store.store import Revision
 from tests.fixtures import (
     HandBuilt,
     empty_child,
@@ -110,3 +114,60 @@ def test_breakpoints_distinguishes_curve_from_scalar(store):
         (50.0, 35.0),
         (80.0, 60.0),
     ], "a curve is N rows of one coordinate, ordered by sorting on `breakpoint`"
+
+
+def _staged_curve(store, *edits) -> Revision:
+    """The curve of `g`'s `marginal_cost` after staging `edits` and committing.
+
+    Each edit is a `(value, labels)` pair passed to `set`.
+    """
+    revision = empty_root(store, schema()).commit()
+    with revision.record as base, WorkingRecord(base) as staged:
+        staged.add("entity", ["g"], ctype="Generator")
+        for value, labels in edits:
+            staged.set("marginal_cost", value, **labels)
+        return revision.store.commit(staged)
+
+
+def _curve_frame(points) -> pd.DataFrame:
+    xs, vs = zip(*points, strict=True)
+    return pd.DataFrame({"entity": "g", "breakpoint": list(xs), "value": list(vs)})
+
+
+def test_set_stages_a_curve_one_row_per_breakpoint(store):
+    """A frame with `breakpoint` stages a curve on an attribute declaring `breakpoints`.
+
+    Notes
+    -----
+    - [wide and long rows](https://energy-models.github.io/datarecord/reference/data-model/#wide-and-long-rows)
+    """
+    points = [(0.0, 0.0), (0.5, 35.0), (1.0, 100.0)]
+    revision = _staged_curve(store, (_curve_frame(points), {}))
+
+    assert _curve(revision, "marginal_cost") == points
+    assert _flags(revision, "marginal_cost").breakpoints
+
+
+def test_a_later_curve_replaces_a_staged_curve_whole(store):
+    """One `set` owns a coordinate's whole curve: the breakpoints never mix."""
+    revision = _staged_curve(
+        store,
+        (_curve_frame([(0.0, 0.0), (0.5, 35.0), (1.0, 100.0)]), {}),
+        (_curve_frame([(0.0, 10.0), (0.8, 90.0)]), {}),
+    )
+
+    assert _curve(revision, "marginal_cost") == [(0.0, 10.0), (0.8, 90.0)]
+
+
+def test_a_later_scalar_replaces_a_staged_curve(store):
+    """A scalar `set` at the curve's coordinate leaves no breakpoint behind."""
+    revision = _staged_curve(
+        store,
+        (_curve_frame([(0.0, 0.0), (0.5, 35.0), (1.0, 100.0)]), {}),
+        (42.0, {"entity": "g"}),
+    )
+
+    df = relation(revision, "marginal_cost").df()
+    assert df["value"].tolist() == [42.0]
+    assert df["breakpoint"].isna().all()
+    assert not _flags(revision, "marginal_cost").breakpoints
