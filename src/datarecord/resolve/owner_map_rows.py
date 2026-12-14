@@ -25,7 +25,6 @@ from datarecord.schema.schema import (
     LAYER_COLUMN,
     LAYER_UUID_TYPE,
     Schema,
-    cast_declared,
     per_schema,
     with_columns,
 )
@@ -105,8 +104,8 @@ def _tagged(
         for d in schema.partial_dimensions
         if d not in rel.columns
     }
-    rel = cast_declared(
-        schema, with_columns(schema, rel, "breakpoint", *schema.dimensions)
+    rel = schema.cast_declared(
+        with_columns(schema, rel, "breakpoint", *schema.dimensions)
     )
     return rel.project(
         *(drawn[d].alias(d) if d in drawn else col(d) for d in schema.dimensions),
