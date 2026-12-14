@@ -435,11 +435,12 @@ def _parent_axis(
 def _require_living_references(
     parent: Record | None, layer: LayerSource, axes: Axes
 ) -> None:
-    """Reject a layer leaving a reference to a dead label in a subject it touches.
+    """Reject a layer leaving a reference to a dead or never-held label in a subject it touches.
 
     A reference is a multi-dimension tuple's field over a dimension, or a property
     that refers to a dimension. A property's subject the layer restates is
-    checked whole, in its final state, against every dead label; any other
+    checked whole, in its final state, against every dead label, and each of its
+    non-NULL values must be a label of the final axis; any other
     reference only for the labels the layer removes, its parent's axis minus
     its restatement. A restated multi-dimension's tuples `refuse_unheld`
     already holds to the final axes. Removing a label restates every
@@ -456,6 +457,7 @@ def _require_living_references(
     Notes
     -----
     - [deletion](https://energy-models.github.io/datarecord/reference/layers/#removing-labels)
+    - [properties](https://energy-models.github.io/datarecord/reference/data-model/#properties)
     """
     schema = axes.schema
     touched = layer.axes()
@@ -472,6 +474,18 @@ def _require_living_references(
     ]
     referenced = {r[3] for r in references}
     whole = any(r[4] for r in references)
+    strays = [
+        f"{subject} {s!r} has {dim} {v!r} in {name!r}, which is no {dim} label"
+        for (subject, name), dim in schema.one_of_properties().items()
+        if subject in touched
+        for s, v in _stray_values(axes, subject, name, dim)
+    ]
+    if strays:
+        msg = (
+            f"{'; '.join(strays)}; a property value that is not NULL must be a "
+            f"label the record has (https://energy-models.github.io/datarecord/reference/data-model/#properties)"
+        )
+        raise ValueError(msg)
     killed = {}
     for dim in layer.axes() & referenced:
         before = _parent_axis(parent, schema, dim, layer.workspace.con)
@@ -510,6 +524,25 @@ def _require_living_references(
             f"without the tuples and clear those properties (https://energy-models.github.io/datarecord/reference/layers/#removing-labels)"
         )
         raise ValueError(msg)
+
+
+def _stray_values(
+    axes: Axes, subject: str, name: str, dim: str
+) -> list[tuple[object, object]]:
+    """Up to three `(subject label, value)` rows whose `name` is neither NULL, `dim`'s label nor dead.
+
+    A dead value is left to the removed-label check, which says how to clear it.
+    """
+    resolved = axes.get(subject)
+    if resolved is None or name not in resolved.columns:
+        return []
+    rows = resolved.filter(col(name).isnotnull())
+    for labels in (axes.get(dim), axes.dead.get(dim)):
+        if labels is not None:
+            rows = rows.set_alias("t").join(
+                labels.set_alias("x"), col("t", name) == col("x", dim), how="anti"
+            )
+    return rows.project(col(subject), col(name)).limit(3).fetchall()
 
 
 def _validate_frame(
