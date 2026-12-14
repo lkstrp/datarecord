@@ -3088,6 +3088,11 @@ class _NetworkSource:
         in parallel and a parquet row group holds a handful of entity names
         in runs.
 
+        The series are ordered by a hash of their values, then by network
+        position, so equal series share row groups and compress, and the file
+        size does not depend on the network's order. A batch takes its series'
+        values in that order, so the long table copies the frame once.
+
         A value's 1-based position in its series indexes `_snapshot_labels`,
         so a label never becomes an SQL identifier or literal and is typed as
         declared. A NaN cell is a NULL row.
@@ -3102,20 +3107,24 @@ class _NetworkSource:
             wide = wide.loc[:, self._differing(held.rel, wide.to_numpy(), coordinates)]
         if wide.empty:
             return None
-        labels = _series_labels(wide.columns)
+        keys = pd.util.hash_pandas_object(wide.T, index=False).to_numpy()
+        order = np.lexsort((np.arange(wide.shape[1]), keys))
+        labels = {k: v[order] for k, v in _series_labels(wide.columns).items()}
         steps, width = wide.shape
         per = max(1, _MELT_BATCH // steps)
         column = pa.array(np.repeat(np.arange(per, dtype=np.int32), steps))
         positions = pa.array(np.tile(np.arange(1, steps + 1, dtype=np.int32), per))
-        # PyPSA's float64 frame is one F-contiguous block: a zero-copy view, not a round trip
-        values = pa.array(wide.to_numpy().T.reshape(-1), from_pandas=True)
+        # PyPSA's float64 frame is one F-contiguous block: its transpose is a view
+        frame = wide.to_numpy().T
         batches = [
             _melt_batch(
                 {k: v[start : start + per] for k, v in labels.items()},
                 steps,
                 column,
                 positions,
-                values.slice(start * steps),
+                pa.array(
+                    frame[order[start : start + per]].reshape(-1), from_pandas=True
+                ),
             )
             for start in range(0, width, per)
         ]
