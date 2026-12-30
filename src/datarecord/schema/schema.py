@@ -1287,14 +1287,13 @@ class Schema(_Declared):
                         f"-> {_typed_as(now_prop)}"
                     )
 
-        if other.partial is not None and self.partial is not None:
-            lost = other.partial - self.partial
-            if lost:
-                problems.append(
-                    f"{sorted(lost)} no longer `partial`; a layer that patched one "
-                    f"value along such an axis is now a partial override of an axis "
-                    f"outside `partial`"
-                )
+        lost = set(other.partial_dimensions) - set(self.partial_dimensions)
+        if lost:
+            problems.append(
+                f"{sorted(lost)} no longer `partial`; a layer that patched one "
+                f"value along such an axis is now a partial override of an axis "
+                f"outside `partial`"
+            )
         return problems
 
 

@@ -37,7 +37,7 @@ from pydantic import ValidationError
 from datarecord import Claim, Record, Revision, S3Credentials, Workspace
 from datarecord.mutable import WorkingRecord
 from datarecord.schema.schema import Schema
-from datarecord.schema.specs import Dimension
+from datarecord.schema.specs import AttributeSpec, Dimension
 from datarecord.store import write
 from datarecord.store.files import LocalFiles, PreconditionFailedError, RemoteFiles
 from tests.fixtures import (
@@ -1071,6 +1071,50 @@ def test_a_child_narrowing_its_parents_schema_stays_pending(store):
     assert [p.name for p in Path(store.layer_dir(claim.id)).iterdir()] == ["claim.json"]
     child = store.commit(_Source(wide, attributes={"p_nom": _long()}), parent=root)
     assert child.manifest.schema == wide, "a child keeping the schema is written"
+
+
+@pytest.mark.parametrize("unset", [None, set()], ids=["unset", "empty"])
+def test_a_child_dropping_its_parents_partial_stays_pending(store, unset):
+    """Read under such a child, the rows it did not restate would be lost.
+
+    Refused before any data is written.
+
+    Notes
+    -----
+    - [versioning](https://energy-models.github.io/datarecord/reference/schema/#compatibility)
+    """
+
+    def layer(partial, **attributes):
+        schema = Schema(
+            dimensions={"entity": Dimension(dtype="str")},
+            attributes={
+                name: AttributeSpec(dtype="float", dims={"entity"})
+                for name in ("p", "q")
+            },
+            partial=partial,
+        )
+        frames = {
+            name: pd.DataFrame(
+                {
+                    "entity": list(rows),
+                    "attribute": name,
+                    "breakpoint": None,
+                    "value": list(rows.values()),
+                }
+            )
+            for name, rows in attributes.items()
+        }
+        return _Source(schema, attributes=frames)
+
+    root = store.commit(
+        layer({"entity"}, p={"a": 1.0, "b": 2.0}, q={"a": 5.0, "b": 6.0}), parent=None
+    )
+    claim = store.claim(parent=root)
+    with pytest.raises(ValueError, match=r"\['entity'\] no longer `partial`"):
+        claim.commit(layer(unset, p={"a": 9.0}))
+    assert [r.id for r in store.revisions()] == [root.id], "the parent is alone"
+    written = [p.name for p in Path(store.layer_dir(claim.id)).iterdir()]
+    assert written == ["claim.json"], "no data is written"
 
 
 def test_revisions_sharing_a_schema_share_one_object(store):

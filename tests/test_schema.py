@@ -857,6 +857,24 @@ def test_a_compatible_change(new):
 
 
 @pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        pytest.param(set(), None, id="unset-over-empty"),
+        pytest.param(None, set(), id="empty-over-unset"),
+    ],
+)
+def test_unset_and_empty_partial_are_compatible(old, new):
+    """Neither spelling declares a dimension, so there is none to lose.
+
+    Notes
+    -----
+    - [versioning](https://energy-models.github.io/datarecord/reference/schema/#compatibility)
+    """
+    reasons = _schema(partial=new).compatible_with(_schema(partial=old))
+    assert reasons == [], "an unset `partial` reads as the empty set"
+
+
+@pytest.mark.parametrize(
     ("old", "new", "reason"),
     [
         pytest.param(
@@ -878,6 +896,12 @@ def test_a_compatible_change(new):
             _schema(),
             "no longer `partial`",
             id="removing-from-partial",
+        ),
+        pytest.param(
+            _schema(),
+            _schema(partial=None),
+            "no longer `partial`",
+            id="leaving-partial-unset",
         ),
     ],
 )

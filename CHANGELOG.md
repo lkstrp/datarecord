@@ -9,6 +9,15 @@ SPDX-License-Identifier: CC-BY-4.0
 All notable changes to datarecord are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- `store.commit` refuses a child whose schema leaves `partial` unset over a
+  parent with dimensions in `partial`. It accepted such a child, and the
+  revision read wrong rows. A store that holds one still reads wrong: commit
+  the child again from its parent with `partial` declared.
+
 ## v0.1.0a5 (2026-12-17)
 
 ### Changed
