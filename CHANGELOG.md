@@ -9,6 +9,16 @@ SPDX-License-Identifier: CC-BY-4.0
 All notable changes to datarecord are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- A relation pre-cast with `cast_declared` whose column does not fit its
+  declared dtype raises datarecord's type-fit `ValueError` instead of
+  DuckDB's raw conversion error from inside `COPY`:
+  `column 'timestep' has type VARCHAR, which does not fit 'timestep' of dtype datetime (TIMESTAMP)`.
+  A PyPSA network with the default `"now"` snapshot was the common case.
+
 ## v0.1.0a5 (2026-12-17)
 
 ### Changed

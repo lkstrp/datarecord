@@ -43,6 +43,7 @@ Each tool's module defines the tool as a module-level object, such as `PyPSA`, a
 `build` raises `UnsupportedRecordError` for a record that `verify` finds unusable.
 
 `to_datarecord` plans its relations on the connection it receives, which is `ws.con` of the [workspace](store.md) that writes them.
+A column whose type does not fit its declared dtype is refused with a `ValueError`, whether or not the tool pre-cast it, by the type-fit rules of the dtype table in [schema](schema.md#dtypes).
 Its result goes straight to `store.commit` or `ws.write`.
 `base` is the record the layer is committed over as a child, and the record the model was built from.
 With `results_only=True` it presents only what a solve produced, as a layer over `base`.
