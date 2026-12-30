@@ -387,7 +387,8 @@ def mortal(schema: Schema) -> tuple[str, ...]:
     One outside the owner map's index, whose values naming a dead label only the
     read can drop (`_living`), and a dimension a multi-dimension's tuples range over or a
     property refers to, which the writer checks them against
-    (`write._require_living_references`). An index dimension's values the fold
+    (`write._require_living_references`); a property value naming no label at
+    all it checks against the final axis instead. An index dimension's values the fold
     drops itself (`fold_layer`). A dimension with `one_of` has no dead labels,
     its axis being the schema's list.
 
