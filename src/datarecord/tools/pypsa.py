@@ -1754,7 +1754,8 @@ def _dense(
     held = columns[columns.isin(part.static.index)]
     wide = frame.reindex(columns=held)
     if attr in part.static.columns:
-        wide = wide.fillna(part.static[attr].reindex(held))
+        seriesless = held.difference(frame.columns, sort=False)
+        wide = wide.fillna(part.static[attr].reindex(seriesless))
     return wide.reindex(columns=columns)
 
 

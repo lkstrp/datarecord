@@ -9,6 +9,15 @@ SPDX-License-Identifier: CC-BY-4.0
 All notable changes to datarecord are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- A `period` collection keeps a NaN in a member's series. The export wrote the
+  component's static value there, so a set-point you left free at a snapshot
+  came back fixed. Export affected collections again, as the original NaN
+  cannot be recovered from the record.
+
 ## v0.1.0a5 (2026-12-17)
 
 ### Changed

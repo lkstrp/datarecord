@@ -3298,6 +3298,46 @@ class TestPyPSA:
         for name, frame in expected.items():
             pd.testing.assert_frame_equal(actual[name], frame, obj=name)
 
+    @pytest.mark.parametrize("attr", ["p_set", "p_max_pu"])
+    def test_a_nan_in_a_member_series_survives_the_period_merge(self, store, attr):
+        """A `period` collection fills a component without a series from its static value, never a held series.
+
+        Notes
+        -----
+        - [a collection](https://energy-models.github.io/datarecord/reference/tools/#a-collection)
+        """
+        members = {}
+        for year in (2030, 2040):
+            n = pypsa.Network()
+            hours = pd.date_range(f"{year}-01-01", periods=3, freq="h")
+            n.set_snapshots(
+                pd.MultiIndex.from_product(
+                    [[year], hours], names=["period", "timestep"]
+                )
+            )
+            n.investment_periods = [year]
+            n.add("Bus", "b")
+            n.add("Generator", "g", bus="b")
+            n.c.Generator.static[attr] = 0.5
+            members[year] = n
+        held = members[2030]
+        held.c.Generator.dynamic[attr] = pd.DataFrame(
+            {"g": [0.1, np.nan, 0.3]}, index=held.snapshots
+        )
+        revision = store.commit(
+            PyPSACollection.to_datarecord(
+                _over(members, "period"), store.workspace.con
+            ),
+            parent=None,
+        )
+        built = PyPSA.build(revision.record)
+        np.testing.assert_array_equal(
+            built.c.Generator.dynamic[attr]["g"].to_numpy(),
+            [0.1, np.nan, 0.3, 0.5, 0.5, 0.5],
+            err_msg="a held series keeps its NaN, and the static value fills the "
+            "period without a series and nothing else",
+        )
+
     @pytest.mark.slow
     @pytest.mark.parametrize(
         ("periods", "period", "results_only"),
