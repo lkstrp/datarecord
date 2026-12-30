@@ -352,6 +352,7 @@ A record has at most one dimension of its own.
 
 - `base` without `results_only=True`.
 - an index of more than one level, or one named for a dimension of the PyPSA schema but `period`.
+- an index that repeats a label.
 - an index named for a dimension that the members' shapes make.
 - a `base` with another dimension of its own.
 - members that differ where they must agree.

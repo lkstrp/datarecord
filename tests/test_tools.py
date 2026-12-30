@@ -3775,6 +3775,33 @@ class TestPyPSA:
         with pytest.raises(ValueError, match=match):
             PyPSACollection.to_datarecord(collection, store.workspace.con)
 
+    @pytest.mark.parametrize("results_only", [False, True])
+    @pytest.mark.parametrize(("dim", "label"), [("sensitivity", "a"), ("period", 2040)])
+    def test_a_collection_repeats_no_label(
+        self, single_revision, ac_dc, dim, label, results_only
+    ):
+        """A label names one network, so an index holding it twice is refused at the call.
+
+        Notes
+        -----
+        - [a collection](https://energy-models.github.io/datarecord/reference/tools/#a-collection)
+        """
+        n = ac_dc.copy()
+        if dim == "period":
+            n.set_investment_periods([label])
+        collection = pypsa.NetworkCollection(
+            [n, n.copy()], index=pd.Index([label, label], name=dim)
+        )
+        base = single_revision.record if results_only else None
+        match = rf"more than one network at \[{label!r}\]"
+        with pytest.raises(ValueError, match=match):
+            PyPSACollection.to_datarecord(
+                collection,
+                single_revision.record.con,
+                results_only=results_only,
+                base=base,
+            )
+
     @pytest.mark.parametrize("dim", ["weather_year", "period"])
     def test_a_record_has_one_dim_of_its_own(self, exported, sweep, solved, dim):
         """A collection over a `base` with a dim of its own is over that dim, refused at the call.

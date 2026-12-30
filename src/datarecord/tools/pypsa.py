@@ -1505,8 +1505,9 @@ def _collection_members(
     Raises
     ------
     ValueError
-        If `model` is indexed by more than one level, its index names a dimension
-        of the PyPSA schema other than `period`, the collection is written
+        If `model` is indexed by more than one level, its index repeats a label
+        or names a dimension of the PyPSA schema other than `period`, the
+        collection is written
         over a `base` with a dimension of its own other than its index's, or a
         member of a `period` collection is stochastic or holds another
         investment period than its label.
@@ -1522,6 +1523,13 @@ def _collection_members(
         )
         raise ValueError(msg)
     dim = model.index.name
+    if not model.index.is_unique:
+        repeated = model.index[model.index.duplicated()].unique().tolist()
+        msg = (
+            f"A collection over `{dim}` holds more than one network at {repeated}: "
+            "each label of its index names one network"
+        )
+        raise ValueError(msg)
     if dim in _registry().schema.dimensions.keys() - {PERIOD}:
         msg = (
             f"A collection's index names {dim!r}, a dimension the PyPSA schema "
@@ -4475,9 +4483,10 @@ class PyPSACollectionTool(Tool):
         ------
         ValueError
             If `base` is missing with `results_only`, or given without it. If
-            the collection has more than one index level, its dimension is one the
-            PyPSA schema declares but `period` (`scenario` included) or one
-            its shapes make, or `base` has a dimension of its own other than it.
+            the collection has more than one index level, its index repeats a
+            label, its dimension is one the PyPSA schema declares but `period`
+            (`scenario` included) or one its shapes make, or `base` has a
+            dimension of its own other than it.
             If a `period` member is stochastic or holds another investment
             period than its label, or two hold different static values for
             one entity active in both. If members differ where they must
